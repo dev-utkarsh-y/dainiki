@@ -1,0 +1,107 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600;6..72,700&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: light-dark(#f8f8fa, #0f0f11);
+  --color-panel: light-dark(#ffffff, #161619);
+  --color-edge: light-dark(#e4e4e7, #262629);
+  --color-ink: light-dark(#18181b, #e4e4e7);
+  --color-strong: light-dark(#09090b, #ffffff);
+  --color-muted: light-dark(#71717a, #a1a1aa);
+  --color-well: light-dark(#f5f5f7, #111113);
+  --color-raised: light-dark(#efeff1, #1c1c1f);
+  --color-sidebar: light-dark(#f5f5f7, #131315);
+  --color-hover: light-dark(#e8e8eb, #27272a);
+  --color-control-edge: light-dark(#8a8a93, #595961);
+  --color-track: light-dark(#dedee3, #353539);
+  --color-future: light-dark(#efeff1, #1e1e22);
+  --color-future-ink: light-dark(#65656d, #a1a1aa);
+  --color-calendar-today: light-dark(#eeeef1, #1b1b1e);
+  --color-calendar-selected: light-dark(#f0f0f3, #171719);
+  --color-focus: light-dark(#3f3f46, #e4e4e7);
+  --color-scrim: light-dark(#18181b66, #000000a6);
+  --color-scroll-thumb: light-dark(#babac2, #424247);
+  --color-success: light-dark(#215b39, #bce7ca);
+  --color-success-surface: light-dark(#edf6ef, #18251e);
+  --color-success-edge: light-dark(#a4c4af, #31473a);
+  --color-success-mark: light-dark(#387653, #79bb91);
+  --color-danger: light-dark(#8d343f, #ffc5c8);
+  --color-danger-surface: light-dark(#fcf0f0, #2a1e20);
+  --color-danger-edge: light-dark(#d4a5a9, #75484c);
+  --color-danger-mark: light-dark(#a54f5a, #c17a7e);
+  --text-sm: max(14px, 0.875rem);
+  --text-xs: max(12px, 0.75rem);
+  --radius-md: 6px;
+  --shadow-key: 0 1px 2px light-dark(#18181b0d, #0000002e);
+  --inset-shadow-well: 0 1px 2px light-dark(#18181b05, #00000022);
+}
+
+@keyframes spotlight-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scroll-thumb) transparent;
+  }
+
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-thumb { background: var(--color-scroll-thumb); border-radius: 6px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+
+  html {
+    color-scheme: dark;
+    accent-color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    --activity-muted-low: light-dark(#f1d4d7, #89323f);
+    --activity-muted-mid: light-dark(#efdfc8, #765237);
+    --activity-muted-high: light-dark(#cce6d5, #78ce9d);
+    --activity-standard-low: light-dark(#efb9c0, #b22c3d);
+    --activity-standard-mid: light-dark(#ebd3af, #85531f);
+    --activity-standard-high: light-dark(#afe0c2, #6ee7a0);
+    --activity-on-low: light-dark(#39282b, #ffffff);
+    --activity-on-high: light-dark(#253b2e, #131315);
+  }
+
+  @media (prefers-color-scheme: light) {
+    html:not([data-workspace-theme='dark']) { color-scheme: light; }
+  }
+  html[data-workspace-theme='light'] { color-scheme: light; }
+  html[data-workspace-font='system'] { --font-sans: system-ui, sans-serif; }
+  html[data-workspace-font='mono'] { --font-sans: 'JetBrains Mono', ui-monospace, monospace; }
+  html[data-workspace-font='serif'] { --font-sans: 'Newsreader', Georgia, serif; }
+  html[data-workspace-scale='compact'] { font-size: 93.75%; --spacing: 4px; }
+  html[data-workspace-scale='comfortable'] { font-size: 106.25%; }
+
+  html, body, #root {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+  }
+
+  body {
+    @apply bg-canvas font-sans text-sm text-ink;
+  }
+
+  ::selection { background: var(--color-ink); color: var(--color-canvas); }
+
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
