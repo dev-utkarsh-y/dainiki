@@ -813,7 +813,7 @@ function ProfileSetup({ save }: { save: (profile: Profile) => void }) {
         <p id="profile-details" className="mt-2 text-sm text-zinc-400">Saved locally on this device. No account needed.</p>
         <form onSubmit={submit} onInput={() => setError(null)} className="mt-6 grid gap-4" noValidate>
           <label className="grid gap-1.5 text-sm font-medium text-zinc-300">Name
-            <input ref={nameRef} autoFocus required maxLength={48} autoComplete="given-name" defaultValue={readLocal(legacyKeys[3])?.slice(0, 48)} aria-invalid={error === 'name'} aria-describedby={error === 'name' ? 'profile-error' : undefined} placeholder="e.g., Alex" className={inputClass}/>
+            <input ref={nameRef} autoFocus required maxLength={48} autoComplete="given-name" aria-invalid={error === 'name'} aria-describedby={error === 'name' ? 'profile-error' : undefined} placeholder="e.g., Alex" className={inputClass}/>
           </label>
           <label className="grid gap-1.5 text-sm font-medium text-zinc-300">Age
             <input ref={ageRef} type="number" inputMode="numeric" required min={1} max={150} step={1} aria-invalid={error === 'age'} aria-describedby={error === 'age' ? 'profile-error' : undefined} placeholder="e.g., 21" className={inputClass}/>

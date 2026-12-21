@@ -87,6 +87,16 @@ async function copyDataFileIfExists(fromFile: string, toFile: string): Promise<v
     return
   }
   await fs.mkdir(path.dirname(toFile), { recursive: true })
+  try {
+    const existingRaw = await fs.readFile(toFile, 'utf8')
+    const trimmed = existingRaw.trim()
+    if (trimmed && trimmed !== 'null') {
+      const backupPath = path.join(path.dirname(toFile), `dainiki-data.backup-${Date.now()}.json`)
+      await fs.copyFile(toFile, backupPath)
+    }
+  } catch {
+    // Destination file does not exist yet; no backup needed.
+  }
   const tempPath = `${toFile}.tmp`
   await fs.copyFile(fromFile, tempPath)
   await fs.rename(tempPath, toFile)
@@ -335,7 +345,7 @@ app.whenReady().then(async () => {
         responseHeaders: {
           ...details.responseHeaders,
           'Content-Security-Policy': [
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self';",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self';",
           ],
         },
       })
