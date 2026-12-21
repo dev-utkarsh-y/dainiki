@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
+import pkg from '../package.json'
 import { appName, appSubtitle, fonts, parseSnapshot, storageKey, themes, validAge, type Preferences, type Profile, type Snapshot } from './workspace-data'
 
 const border = 'rounded-md border border-edge'
@@ -245,6 +246,94 @@ export default function Settings({ snapshot, change, saveProfile, importBackup, 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-edge pt-4">
         <div><h3 className="font-semibold">Danger zone</h3><p className="mt-0.5 text-muted">Clear saved data and start again with profile setup.</p></div>
         <button type="button" aria-haspopup="dialog" className={`${button} border-danger-edge! text-danger! hover:border-danger!`} onClick={() => setPending('reset')}>Reset workspace</button>
+      </div>
+    </Section>
+    <Section id="settings-about" title="About" description="Origin, philosophy, privacy principles, and credits.">
+      <div className={`${border} flex flex-wrap items-center justify-between gap-3 bg-well p-4`}>
+        <div className="flex items-center gap-3.5">
+          <img src="./logo.png" alt="Dainikī" className="size-12 shrink-0 rounded-xl object-contain"/>
+          <div>
+            <h3 className="text-base font-semibold tracking-tight text-strong">{appName}</h3>
+            <p className="text-muted">{appSubtitle}</p>
+          </div>
+        </div>
+        <span className={`${border} bg-raised px-2.5 py-1 font-mono text-xs text-muted tabular-nums`}>v{pkg.version}</span>
+      </div>
+
+      <div className="grid gap-1.5">
+        <h3 className="font-semibold text-ink">Origin &amp; Meaning</h3>
+        <p className="leading-relaxed text-muted">
+          Dainikī (दैनिकी) comes from the Sanskrit root <span className="text-ink">dina</span> (दिन), meaning &lsquo;day&rsquo;. From <span className="text-ink">dina</span> comes <span className="text-ink">dainika</span> (दैनिक) (&lsquo;daily&rsquo;), and <span className="text-ink">dainikī</span> (दैनिकी) — literally a daily record, logbook, or personal journal. It is also used in Hindi in the same sense: a quiet register where each day&rsquo;s events, work, and reflections are written down.
+        </p>
+      </div>
+
+      <div className="grid gap-2 border-t border-edge pt-4">
+        <h3 className="font-semibold text-ink">Our Ideology</h3>
+        <ul className={`${border} divide-y divide-edge bg-well`}>
+          <li className="p-3">
+            <p className="font-medium text-ink">Past days are sealed</p>
+            <p className="mt-0.5 leading-relaxed text-muted">What happened yesterday is history — read it and learn from it, not edit it to look better.</p>
+          </li>
+          <li className="p-3">
+            <p className="font-medium text-ink">Today is for execution</p>
+            <p className="mt-0.5 leading-relaxed text-muted">Your plan for today is locked in — show up, track your time honestly, and record what actually happened.</p>
+          </li>
+          <li className="p-3">
+            <p className="font-medium text-ink">Future days are for planning</p>
+            <p className="mt-0.5 leading-relaxed text-muted">Plan ahead with a clear head, without cluttering the present.</p>
+          </li>
+        </ul>
+      </div>
+
+      <div className="grid gap-1.5 border-t border-edge pt-4">
+        <h3 className="font-semibold text-ink">Our Motive</h3>
+        <p className="leading-relaxed text-muted">
+          A quiet, private mirror to note down your daily activities, thoughts, experiences, and reflections over time — without accounts, clouds, notifications, or algorithms trying to sell you productivity. Just an honest record of how you actually spend your days.
+        </p>
+      </div>
+
+      <div className="grid gap-2 border-t border-edge pt-4">
+        <h3 className="font-semibold text-ink">The Psychology Behind It</h3>
+        <ul className={`${border} divide-y divide-edge bg-well`}>
+          <li className="p-3">
+            <p className="font-medium text-ink">Self-Control Over Forced Blocking</p>
+            <p className="mt-0.5 leading-relaxed text-muted">No app blocker by design. Forcing yourself to stop isn&rsquo;t real discipline — seeing continuous red marks on your calendar sidebar creates honest visual accountability; you either build self-control or face the record.</p>
+          </li>
+          <li className="p-3">
+            <p className="font-medium text-ink">Eliminates Decision Fatigue</p>
+            <p className="mt-0.5 leading-relaxed text-muted">Planning ahead and locking today&rsquo;s list removes the constant debate of &ldquo;what should I do next?&rdquo; so your energy goes into doing the work.</p>
+          </li>
+          <li className="p-3">
+            <p className="font-medium text-ink">Stops Revisionist History</p>
+            <p className="mt-0.5 leading-relaxed text-muted">Sealed past days prevent quietly editing yesterday to protect your ego, building genuine self-awareness over time.</p>
+          </li>
+          <li className="p-3">
+            <p className="font-medium text-ink">Separates Planning from Doing</p>
+            <p className="mt-0.5 leading-relaxed text-muted">Keeping future planning out of today&rsquo;s view reduces overwhelm and stops tomorrow&rsquo;s list from becoming a distraction today.</p>
+          </li>
+          <li className="p-3">
+            <p className="font-medium text-ink">Reflection Over Streaks</p>
+            <p className="mt-0.5 leading-relaxed text-muted">Instead of chasing streak dopamine, Dainikī focuses on noticing patterns in your habits, strengths, and honest daily reflections.</p>
+          </li>
+        </ul>
+      </div>
+
+      <div className="grid gap-2 border-t border-edge pt-4 sm:grid-cols-2">
+        <div className={`${border} bg-well p-3`}>
+          <p className="font-medium text-ink">Privacy &amp; Storage</p>
+          <ul className="mt-1.5 grid gap-1 text-muted">
+            <li><span className="text-ink">100% Local-First:</span> All data stays on this device in <code className="font-mono text-ink">dainiki-data.json</code>.</li>
+            <li><span className="text-ink">Offline by Design:</span> No sign-up, no sync servers, no telemetry, and no tracking.</li>
+          </ul>
+        </div>
+        <div className={`${border} bg-well p-3`}>
+          <p className="font-medium text-ink">Credits</p>
+          <ul className="mt-1.5 grid gap-1 text-muted">
+            <li>Created by <span className="text-ink">Utkarsh Yaduvanshi</span></li>
+            <li>Built with Electron, React, TypeScript, Vite, Tailwind CSS</li>
+            <li>License: <span className="text-ink">MIT</span></li>
+          </ul>
+        </div>
       </div>
     </Section>
     {pending && <Dialog title={pending === 'reset' ? 'Reset workspace?' : 'Replace workspace with this backup?'} close={() => setPending(null)}>
