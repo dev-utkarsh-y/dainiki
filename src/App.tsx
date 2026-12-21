@@ -840,17 +840,23 @@ const checkboxClass = 'size-4 shrink-0 cursor-pointer accent-ink'
 const welcomeLink = `${control} min-h-9! w-full justify-start! px-2.5 py-1.5! text-left text-ink hover:bg-raised`
 type WelcomeAction = { icon: IconName; label: string; run: () => void }
 
-function WelcomePage({ profile, current, getDay, recent, openRecent, actions, startup, setStartup, openSettings, steps, toggleStep }: {
-  profile: Profile | null; current: Date; getDay: (date: Date) => Day; recent: RecentDestination[]; openRecent: (destination: RecentDestination) => void; actions: WelcomeAction[]; startup: boolean; setStartup: (enabled: boolean) => void; openSettings: () => void; steps: string[]; toggleStep: (id: string) => void
+function WelcomePage({ profile, current, days, getDay, recent, openRecent, actions, startup, setStartup, openSettings, steps, toggleStep }: {
+  profile: Profile | null; current: Date; days: Record<string, Day>; getDay: (date: Date) => Day; recent: RecentDestination[]; openRecent: (destination: RecentDestination) => void; actions: WelcomeAction[]; startup: boolean; setStartup: (enabled: boolean) => void; openSettings: () => void; steps: string[]; toggleStep: (id: string) => void
 }) {
   const [expanded, setExpanded] = useState<string | null>(null)
+  const savedLogDates: RecentDestination[] = Object.entries(days)
+    .filter(([, dayData]) => dayData.tasks.length > 0)
+    .map(([dateStr]) => dateStr)
+    .sort((a, b) => b.localeCompare(a))
+    .map(dateStr => {
+      const [y, m, d] = dateStr.split('-').map(Number)
+      return { page: 'Today' as const, date: new Date(y, m - 1, d) }
+    })
   const defaults: RecentDestination[] = [
     { page: 'Today', date: current },
-    { page: 'Today', date: shiftDay(current, -1) },
-    { page: 'Today', date: shiftDay(current, 1) },
     { page: 'Growth & Habits' },
   ]
-  const destinations = [...recent, ...defaults].filter((item, i, all) => all.findIndex(other => destinationKey(other) === destinationKey(item)) === i).slice(0, 5)
+  const destinations = [...recent, ...savedLogDates, ...defaults].filter((item, i, all) => all.findIndex(other => destinationKey(other) === destinationKey(item)) === i).slice(0, 5)
   return <section id="welcome-view" aria-labelledby="welcome-title" className="mx-auto flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden px-4 sm:px-8 lg:px-12">
     <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden py-2">
       <div className="mb-4 shrink-0 border-b border-edge pb-4">
@@ -1022,6 +1028,8 @@ export default function App() {
   const [days, setDays] = useState(initial.days)
   const [journal, setJournal] = useState(initial.journal)
   const [drawer, setDrawer] = useState('')
+  const [addingTask, setAddingTask] = useState(false)
+  const [newTaskTitle, setNewTaskTitle] = useState('')
   const [period, setPeriod] = useState<Period>('Yearly')
   const [goals, setGoals] = useState(initial.goals)
   const [quote, setQuote] = useState(initial.quote)
@@ -1163,7 +1171,7 @@ export default function App() {
     setRecent(old => [destination, ...old.filter(item => destinationKey(item) !== destinationKey(destination))].slice(0, 5))
   }
   function choose(d: Date, view: 'Today' | 'Calendar' = 'Today') {
-    setNow(Date.now()); setSelected(new Date(d)); setDrawer('')
+    setNow(Date.now()); setSelected(new Date(d)); setDrawer(''); setAddingTask(false); setNewTaskTitle('')
     visit(view === 'Today' ? { page: view, date: d } : { page: view })
   }
   function openWorkspace(view: WorkspacePage) {
@@ -1340,7 +1348,7 @@ export default function App() {
       </header>
       <main ref={workspace} tabIndex={-1} className="@container flex w-full flex-1 min-h-0 flex-col overflow-hidden focus:outline-none">
         {storageFailed && <p role="status" className={`${panel} mx-4 mt-4 shrink-0 p-3 text-muted sm:mx-8 lg:mx-10`}>Browser storage is unavailable or full. Changes may not survive reload.</p>}
-        {page === 'Welcome' && <WelcomePage profile={profile} current={openDate} getDay={getDay} recent={recent} openRecent={openRecent} actions={welcomeActions} startup={preferences.startup} setStartup={enabled => changePreference('startup', enabled)} openSettings={() => openWorkspace('Settings')} steps={walkthrough} toggleStep={id => setWalkthrough(old => old.includes(id) ? old.filter(step => step !== id) : [...old, id])}/>}
+        {page === 'Welcome' && <WelcomePage profile={profile} current={openDate} days={days} getDay={getDay} recent={recent} openRecent={openRecent} actions={welcomeActions} startup={preferences.startup} setStartup={enabled => changePreference('startup', enabled)} openSettings={() => openWorkspace('Settings')} steps={walkthrough} toggleStep={id => setWalkthrough(old => old.includes(id) ? old.filter(step => step !== id) : [...old, id])}/>}
         {page !== 'Welcome' && <div className="min-h-0 flex-1 overflow-y-auto">
         <div className={`mx-auto px-4 pt-8 pb-10 sm:px-8 lg:px-10 lg:pt-9 ${page === 'Calendar' ? '' : 'max-w-[1190px]'}`}>
         {page === 'Today' && <>
@@ -1352,15 +1360,33 @@ export default function App() {
           <div className={future ? '' : 'mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,2.1fr)_minmax(0,1fr)]'}>
           {future ? <><FuturePlanner key={key} tasks={day.tasks} update={change => updateDay('plan', change)}/><WeeklyResolution goals={goals.Weekly} open={() => { setPeriod('Weekly'); openWorkspace('Resolutions') }}/></> : <div className="grid min-w-0 gap-3">
           <section aria-labelledby="tasks-heading" className={`${panel} @container min-w-0`}>
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5"><div><h2 id="tasks-heading" className="text-lg font-semibold tracking-tight">Daily tasks</h2><p className="mt-0.5 text-muted">{past ? 'Review task status and saved reflections.' : 'Run a timer or open a reflection.'}</p></div><span className="inline-flex items-center gap-1.5 rounded-md border border-edge bg-well px-2.5 py-1.5 text-muted"><Icon name="lock" size={15}/> {past ? 'Day closed' : 'Plan locked'}</span></div>
-            <div className={`${well} mx-3 divide-y divide-edge`}>
-              <div aria-hidden="true" className="grid grid-cols-[44px_minmax(0,1fr)_44px] gap-x-1 px-2 py-2.5 font-medium text-muted @min-[530px]:grid-cols-[44px_minmax(0,1fr)_140px_148px_44px] sm:px-3"><span/><span>Task</span><span className="hidden @min-[530px]:block">Time block</span><span className="hidden @min-[530px]:block">Timer</span><span/></div>
-              {!day.tasks.length && <p className="p-6 text-muted">No tasks were planned for this day.</p>}
-              {day.tasks.map(task => {
-                const id = `${key}-${task.id}`
-                const duration = task.start && task.end ? (minutes(task.end) - minutes(task.start)) * 60 : 0
-                return <TaskRow key={id} task={task} change={past ? undefined : t => updateDay('execute', d => ({ ...d, tasks: d.tasks.map(item => item.id === t.id ? t : item) }))} open={drawer === id} toggle={() => setDrawer(old => old === id ? '' : id)} time={Math.min(duration, elapsed(id))} running={timer?.key === id && elapsed(id) < duration} toggleTimer={past ? undefined : () => toggleTimer(id, duration)}/>
-              })}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5">
+              <div><h2 id="tasks-heading" className="text-lg font-semibold tracking-tight">Daily tasks</h2><p className="mt-0.5 text-muted">{past ? 'Review task status and saved reflections.' : 'Add tasks, run a timer, or open a reflection.'}</p></div>
+              {past ? <span className="inline-flex items-center gap-1.5 rounded-md border border-edge bg-well px-2.5 py-1.5 text-muted"><Icon name="lock" size={15}/> Day closed</span>
+                : <button type="button" className={`${control} border border-edge bg-well text-ink`} onClick={() => { setAddingTask(v => !v); setNewTaskTitle('') }}><Icon name={addingTask ? 'close' : 'plus'} size={15}/> {addingTask ? 'Cancel' : 'Add task'}</button>}
+            </div>
+            {!past && addingTask && <form onSubmit={e => {
+              e.preventDefault()
+              const title = newTaskTitle.trim()
+              if (!title) return
+              const nextTask: Task = { id: globalThis.crypto.randomUUID(), title, done: false }
+              updateDay('execute', d => ({ ...d, tasks: [...d.tasks, nextTask] }))
+              setNewTaskTitle('')
+              setAddingTask(false)
+            }} className="mx-3 mb-3 flex items-center gap-2">
+              <input type="text" autoFocus required value={newTaskTitle} onChange={e => setNewTaskTitle(e.target.value)} placeholder="Add a task for today…" aria-label="New task title" className={`min-h-11 min-w-0 flex-1 ${field}`}/>
+              <button type="submit" disabled={!newTaskTitle.trim()} className={`${primaryButton} shrink-0 disabled:cursor-not-allowed disabled:border-edge! disabled:bg-raised! disabled:text-muted!`}><Icon name="plus" size={16}/> Add</button>
+            </form>}
+            <div className={`${well} mx-3 overflow-hidden`}>
+              <div aria-hidden="true" className="grid grid-cols-[44px_minmax(0,1fr)_44px] gap-x-1 border-b border-edge px-2 py-2.5 font-medium text-muted @min-[530px]:grid-cols-[44px_minmax(0,1fr)_140px_148px_44px] sm:px-3"><span/><span>Task</span><span className="hidden @min-[530px]:block">Time block</span><span className="hidden @min-[530px]:block">Timer</span><span/></div>
+              <div className="max-h-[420px] divide-y divide-edge overflow-y-auto">
+                {!day.tasks.length && <p className="p-6 text-muted">No tasks were planned for this day.</p>}
+                {day.tasks.map(task => {
+                  const id = `${key}-${task.id}`
+                  const duration = task.start && task.end ? (minutes(task.end) - minutes(task.start)) * 60 : 0
+                  return <TaskRow key={id} task={task} change={past ? undefined : t => updateDay('execute', d => ({ ...d, tasks: d.tasks.map(item => item.id === t.id ? t : item) }))} open={drawer === id} toggle={() => setDrawer(old => old === id ? '' : id)} time={Math.min(duration, elapsed(id))} running={timer?.key === id && elapsed(id) < duration} toggleTimer={past ? undefined : () => toggleTimer(id, duration)}/>
+                })}
+              </div>
             </div>
             <p className="flex items-center gap-2 px-4 py-3 text-muted sm:px-5"><Icon name="note" size={15} className="shrink-0"/> {past ? 'Open any task’s reflection to review what was recorded.' : 'Open any task’s reflection to capture what you learned or what got in the way.'}</p>
           </section>
