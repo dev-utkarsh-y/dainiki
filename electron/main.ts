@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron'
+import fsSync from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 
@@ -21,6 +22,11 @@ type StorageConfig = {
 }
 
 let mainWindow: BrowserWindow | null = null
+let saveQueue: Promise<void> = Promise.resolve()
+
+function isPlainObject(value: unknown): value is DainikiData {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 function getStorageConfigPath(): string {
   return path.join(app.getPath('userData'), STORAGE_CONFIG_NAME)
@@ -122,10 +128,51 @@ async function loadData(): Promise<DainikiData | null> {
 }
 
 async function saveData(data: DainikiData): Promise<void> {
-  const filePath = await ensureDataFile()
-  const tempPath = `${filePath}.tmp`
-  await fs.writeFile(tempPath, JSON.stringify(data, null, 2), 'utf8')
-  await fs.rename(tempPath, filePath)
+  if (!isPlainObject(data)) {
+    throw new Error('Invalid workspace payload')
+  }
+  const writeTask = saveQueue.then(async () => {
+    const filePath = await ensureDataFile()
+    const tempPath = `${filePath}.tmp`
+    await fs.writeFile(tempPath, JSON.stringify(data, null, 2), 'utf8')
+    await fs.rename(tempPath, filePath)
+  })
+  saveQueue = writeTask.catch(() => {})
+  return writeTask
+}
+
+function resolveDataDirSync(): string {
+  const defaultDir = app.getPath('userData')
+  try {
+    const raw = fsSync.readFileSync(getStorageConfigPath(), 'utf8')
+    const parsed: unknown = JSON.parse(raw)
+    if (isPlainObject(parsed) && typeof parsed.customDataDir === 'string' && parsed.customDataDir.trim()) {
+      const customDir = parsed.customDataDir.trim()
+      const stat = fsSync.statSync(customDir)
+      if (stat.isDirectory()) {
+        fsSync.accessSync(customDir, fsSync.constants.R_OK | fsSync.constants.W_OK)
+        return customDir
+      }
+    }
+  } catch {
+    // Fall back safely to default userData.
+  }
+  return defaultDir
+}
+
+function saveDataSync(data: DainikiData): boolean {
+  if (!isPlainObject(data)) return false
+  try {
+    const dir = resolveDataDirSync()
+    fsSync.mkdirSync(dir, { recursive: true })
+    const filePath = path.join(dir, DATA_FILE_NAME)
+    const tempPath = `${filePath}.sync.tmp`
+    fsSync.writeFileSync(tempPath, JSON.stringify(data, null, 2), 'utf8')
+    fsSync.renameSync(tempPath, filePath)
+    return true
+  } catch {
+    return false
+  }
 }
 
 function createWindow(): void {
@@ -157,6 +204,14 @@ function createWindow(): void {
   })
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL
+  const devOrigin = devServerUrl ? new URL(devServerUrl).origin : null
+
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url.startsWith('file://') || (devOrigin && url.startsWith(devOrigin))) return
+    event.preventDefault()
+  })
+
   if (devServerUrl) {
     void mainWindow.loadURL(devServerUrl)
   } else {
@@ -168,7 +223,14 @@ function registerIpcHandlers(): void {
   ipcMain.handle('dainiki:load-data', async () => loadData())
 
   ipcMain.handle('dainiki:save-data', async (_event, data: DainikiData) => {
+    if (!isPlainObject(data)) {
+      throw new Error('Invalid workspace payload')
+    }
     await saveData(data)
+  })
+
+  ipcMain.on('dainiki:save-data-sync', (event, data: DainikiData) => {
+    event.returnValue = saveDataSync(data)
   })
 
   ipcMain.handle('dainiki:export-backup', async (_event, data: DainikiData) => {
@@ -267,6 +329,18 @@ nativeTheme.on('updated', () => {
 })
 
 app.whenReady().then(async () => {
+  if (!process.env.VITE_DEV_SERVER_URL) {
+    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+      callback({
+        responseHeaders: {
+          ...details.responseHeaders,
+          'Content-Security-Policy': [
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self';",
+          ],
+        },
+      })
+    })
+  }
   await ensureDataFile()
   registerIpcHandlers()
   createWindow()

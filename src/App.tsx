@@ -1130,7 +1130,8 @@ export default function App() {
   useEffect(() => {
     const flushOnClose = () => {
       if (!hydratedRef.current || !latestSnapshotRef.current.profile) return
-      persistSnapshotNow(latestSnapshotRef.current)
+      writeWorkspace(latestSnapshotRef.current)
+      window.dainikiAPI?.saveDataSync(latestSnapshotRef.current)
     }
     window.addEventListener('beforeunload', flushOnClose)
     return () => window.removeEventListener('beforeunload', flushOnClose)

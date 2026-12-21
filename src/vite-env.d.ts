@@ -11,6 +11,7 @@ export interface StorageInfo {
 export interface DainikiAPI {
   loadData: () => Promise<DainikiData | null>
   saveData: (data: DainikiData) => Promise<void>
+  saveDataSync: (data: DainikiData) => boolean
   exportBackup: (data: DainikiData) => Promise<boolean>
   importBackup: () => Promise<DainikiData | null>
   getDataPath: () => Promise<string>

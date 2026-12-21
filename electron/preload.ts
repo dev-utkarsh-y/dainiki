@@ -11,6 +11,7 @@ export type StorageInfo = {
 export interface DainikiAPI {
   loadData: () => Promise<DainikiData | null>
   saveData: (data: DainikiData) => Promise<void>
+  saveDataSync: (data: DainikiData) => boolean
   exportBackup: (data: DainikiData) => Promise<boolean>
   importBackup: () => Promise<DainikiData | null>
   getDataPath: () => Promise<string>
@@ -25,6 +26,7 @@ export interface DainikiAPI {
 const dainikiAPI: DainikiAPI = {
   loadData: () => ipcRenderer.invoke('dainiki:load-data'),
   saveData: (data) => ipcRenderer.invoke('dainiki:save-data', data),
+  saveDataSync: (data) => ipcRenderer.sendSync('dainiki:save-data-sync', data) as boolean,
   exportBackup: (data) => ipcRenderer.invoke('dainiki:export-backup', data),
   importBackup: () => ipcRenderer.invoke('dainiki:import-backup'),
   getDataPath: () => ipcRenderer.invoke('dainiki:get-data-path'),
