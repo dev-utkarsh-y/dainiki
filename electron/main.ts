@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron'
+import { autoUpdater } from 'electron-updater'
 import fsSync from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -354,6 +355,36 @@ app.whenReady().then(async () => {
   await ensureDataFile()
   registerIpcHandlers()
   createWindow()
+
+  if (app.isPackaged) {
+    autoUpdater.autoDownload = true
+    autoUpdater.autoInstallOnAppQuit = true
+
+    autoUpdater.on('update-downloaded', (info) => {
+      const parent = BrowserWindow.getFocusedWindow() ?? mainWindow ?? undefined
+      const options: Electron.MessageBoxOptions = {
+        type: 'info',
+        title: 'Update Ready',
+        message: `Dainikī v${info.version} has been downloaded.`,
+        buttons: ['Restart Now', 'Later'],
+        defaultId: 0,
+      }
+      const prompt = parent
+        ? dialog.showMessageBox(parent, options)
+        : dialog.showMessageBox(options)
+      void prompt.then(({ response }) => {
+        if (response === 0) {
+          autoUpdater.quitAndInstall()
+        }
+      })
+    })
+
+    autoUpdater.on('error', (err) => {
+      console.error('Auto-update error:', err)
+    })
+
+    void autoUpdater.checkForUpdatesAndNotify().catch(() => {})
+  }
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

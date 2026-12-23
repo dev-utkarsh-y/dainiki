@@ -19,6 +19,7 @@
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/newsreader": "^5.3.1",
+    "electron-updater": "^6.8.11",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -37,9 +38,21 @@
     "vite": "^8.1.7",
     "wait-on": "^9.5.1"
   },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
+  },
   "build": {
     "appId": "com.dainiki.app",
     "productName": "Dainiki",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "dev-utkarsh-y",
+        "repo": "dainiki"
+      }
+    ],
     "directories": {
       "output": "release"
     },
