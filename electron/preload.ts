@@ -7,6 +7,14 @@ export type StorageInfo = {
   defaultDir: string
   isCustom: boolean
 }
+export type UpdateStatus =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'up-to-date' }
+  | { state: 'available'; version: string }
+  | { state: 'downloading'; percent: number; version?: string }
+  | { state: 'downloaded'; version: string }
+  | { state: 'error'; message: string }
 
 export interface DainikiAPI {
   loadData: () => Promise<DainikiData | null>
@@ -21,6 +29,13 @@ export interface DainikiAPI {
   resetStorageLocation: () => Promise<StorageInfo>
   getSystemTheme: () => Promise<SystemTheme>
   onSystemThemeChange: (callback: (theme: SystemTheme) => void) => () => void
+  getAppVersion: () => Promise<string>
+  setAutoDownloadUpdates: (enabled: boolean) => Promise<void>
+  getUpdateStatus: () => Promise<UpdateStatus>
+  checkForUpdates: () => Promise<void>
+  downloadUpdate: () => Promise<void>
+  quitAndInstall: () => Promise<void>
+  onUpdateStatus: (callback: (status: UpdateStatus) => void) => () => void
 }
 
 const dainikiAPI: DainikiAPI = {
@@ -42,6 +57,21 @@ const dainikiAPI: DainikiAPI = {
     ipcRenderer.on('dainiki:system-theme-changed', listener)
     return () => {
       ipcRenderer.removeListener('dainiki:system-theme-changed', listener)
+    }
+  },
+  getAppVersion: () => ipcRenderer.invoke('dainiki:get-app-version'),
+  setAutoDownloadUpdates: (enabled) => ipcRenderer.invoke('dainiki:set-auto-download-updates', enabled),
+  getUpdateStatus: () => ipcRenderer.invoke('dainiki:get-update-status'),
+  checkForUpdates: () => ipcRenderer.invoke('dainiki:check-for-updates'),
+  downloadUpdate: () => ipcRenderer.invoke('dainiki:download-update'),
+  quitAndInstall: () => ipcRenderer.invoke('dainiki:quit-and-install'),
+  onUpdateStatus: (callback) => {
+    const listener = (_event: Electron.IpcRendererEvent, status: UpdateStatus) => {
+      callback(status)
+    }
+    ipcRenderer.on('dainiki:update-status', listener)
+    return () => {
+      ipcRenderer.removeListener('dainiki:update-status', listener)
     }
   },
 }

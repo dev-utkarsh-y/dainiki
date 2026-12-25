@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import pkg from '../package.json'
+import type { UpdateStatus } from './vite-env'
 import { appName, appSubtitle, fonts, parseSnapshot, storageKey, themes, validAge, type Preferences, type Profile, type Snapshot } from './workspace-data'
 
 const border = 'rounded-md border border-edge'
@@ -73,6 +74,8 @@ export default function Settings({ snapshot, change, saveProfile, importBackup, 
   const [pending, setPending] = useState<Snapshot | 'reset' | null>(null)
   const [dataPath, setDataPath] = useState(storageLocation)
   const [storageInfo, setStorageInfo] = useState<{ currentDir: string; defaultDir: string; isCustom: boolean } | null>(null)
+  const [appVersion, setAppVersion] = useState(pkg.version)
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ state: 'idle' })
   const isElectron = Boolean(window.dainikiAPI)
 
   useEffect(() => {
@@ -81,7 +84,10 @@ export default function Settings({ snapshot, change, saveProfile, importBackup, 
     let active = true
     void api.getDataPath().then(filePath => { if (active && filePath) setDataPath(filePath) })
     void api.getStorageInfo().then(info => { if (active && info) setStorageInfo(info) })
-    return () => { active = false }
+    void api.getAppVersion().then(version => { if (active && version) setAppVersion(version) })
+    void api.getUpdateStatus().then(status => { if (active && status) setUpdateStatus(status) })
+    const unsubscribe = api.onUpdateStatus(status => { if (active) setUpdateStatus(status) })
+    return () => { active = false; unsubscribe() }
   }, [])
 
   async function handleChangeLocation() {
@@ -248,6 +254,47 @@ export default function Settings({ snapshot, change, saveProfile, importBackup, 
         <button type="button" aria-haspopup="dialog" className={`${button} border-danger-edge! text-danger! hover:border-danger!`} onClick={() => setPending('reset')}>Reset workspace</button>
       </div>
     </Section>
+    {isElectron && <Section id="settings-updates" title="Updates" description="Check for new Dainikī releases from GitHub.">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-medium">Version <span className="font-mono text-muted">v{appVersion}</span></p>
+          <p role="status" className="mt-0.5 text-muted wrap-anywhere">
+            {updateStatus.state === 'idle' && 'Updates are opt-in and never interrupt offline work.'}
+            {updateStatus.state === 'checking' && 'Checking for updates…'}
+            {updateStatus.state === 'up-to-date' && 'You are on the latest version.'}
+            {updateStatus.state === 'available' && `Update v${updateStatus.version} is available.`}
+            {updateStatus.state === 'downloading' && `Downloading update… ${updateStatus.percent}%`}
+            {updateStatus.state === 'downloaded' && `Dainikī v${updateStatus.version} is ready to install.`}
+            {updateStatus.state === 'error' && updateStatus.message}
+          </p>
+        </div>
+        <div className="shrink-0">
+          {(updateStatus.state === 'idle' || updateStatus.state === 'up-to-date' || updateStatus.state === 'error') && (
+            <button type="button" className={button} onClick={() => void window.dainikiAPI?.checkForUpdates()}>Check for updates</button>
+          )}
+          {updateStatus.state === 'checking' && (
+            <button type="button" disabled className={`${button} cursor-not-allowed opacity-70`}>Checking…</button>
+          )}
+          {updateStatus.state === 'available' && (
+            <button type="button" className={primary} onClick={() => void window.dainikiAPI?.downloadUpdate()}>Download update</button>
+          )}
+          {updateStatus.state === 'downloading' && (
+            <div className="flex items-center gap-2.5">
+              <div className="h-1.5 w-32 overflow-hidden rounded-full bg-well border border-edge">
+                <div className="h-full rounded-full bg-ink transition-[width] duration-200" style={{ width: `${updateStatus.percent}%` }}/>
+              </div>
+              <span className="font-mono text-xs text-muted tabular-nums">{updateStatus.percent}%</span>
+            </div>
+          )}
+          {updateStatus.state === 'downloaded' && (
+            <button type="button" className={primary} onClick={() => void window.dainikiAPI?.quitAndInstall()}>Restart to install</button>
+          )}
+        </div>
+      </div>
+      <div className="border-t border-edge pt-3">
+        <Toggle label="Automatically download updates" detail="Download new releases in the background when available." checked={Boolean(prefs.autoDownloadUpdates)} change={value => change('autoDownloadUpdates', value)}/>
+      </div>
+    </Section>}
     <Section id="settings-about" title="About" description="Origin, philosophy, privacy principles, and credits.">
       <div className={`${border} flex flex-wrap items-center justify-between gap-3 bg-well p-4`}>
         <div className="flex items-center gap-3.5">
@@ -257,7 +304,7 @@ export default function Settings({ snapshot, change, saveProfile, importBackup, 
             <p className="text-muted">{appSubtitle}</p>
           </div>
         </div>
-        <span className={`${border} bg-raised px-2.5 py-1 font-mono text-xs text-muted tabular-nums`}>v{pkg.version}</span>
+        <span className={`${border} bg-raised px-2.5 py-1 font-mono text-xs text-muted tabular-nums`}>v{appVersion}</span>
       </div>
 
       <div className="grid gap-1.5">

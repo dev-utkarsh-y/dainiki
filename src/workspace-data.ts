@@ -32,11 +32,11 @@ export const fonts = [
 export type Preferences = {
   startup: boolean; landing: 'Today' | 'Calendar'; theme: typeof themes[number]['id']; font: typeof fonts[number]['value'];
   scale: 'compact' | 'default' | 'comfortable'; compactRows: boolean; heatmap: 'muted' | 'standard';
-  cutoff: 0 | 1 | 2 | 3; weekStart: 0 | 1; timeFormat: '24' | '12';
+  cutoff: 0 | 1 | 2 | 3; weekStart: 0 | 1; timeFormat: '24' | '12'; autoDownloadUpdates?: boolean;
 }
 export const defaultPreferences: Preferences = {
   startup: true, landing: 'Today', theme: 'system', font: 'inter', scale: 'default', compactRows: false,
-  heatmap: 'muted', cutoff: 0, weekStart: 1, timeFormat: '24',
+  heatmap: 'muted', cutoff: 0, weekStart: 1, timeFormat: '24', autoDownloadUpdates: false,
 }
 export type ActiveTimer = { key: string; startedAt: number; elapsedSeconds: number; limit: number }
 export type Snapshot = {
@@ -100,7 +100,8 @@ export function parseSnapshot(text: string | null): Snapshot | null {
     if (!profile && value.profile !== null) return null
     const p = value.preferences
     const themeMode = p.theme === 'obsidian' || p.theme === undefined ? 'system' : p.theme === 'carbon' || p.theme === 'graphite' ? 'dark' : p.theme
-    if (!(typeof p.startup === 'boolean' && typeof p.compactRows === 'boolean' &&
+    const autoDownloadUpdates = p.autoDownloadUpdates === undefined ? false : p.autoDownloadUpdates
+    if (!(typeof p.startup === 'boolean' && typeof p.compactRows === 'boolean' && typeof autoDownloadUpdates === 'boolean' &&
       ['Today', 'Calendar'].includes(p.landing as string) && themes.some(theme => theme.id === themeMode) && fonts.some(font => font.value === p.font) &&
       ['compact', 'default', 'comfortable'].includes(p.scale as string) && ['muted', 'standard'].includes(p.heatmap as string) &&
       [0, 1, 2, 3].includes(p.cutoff as number) && [0, 1].includes(p.weekStart as number) && ['24', '12'].includes(p.timeFormat as string))) return null
@@ -118,6 +119,6 @@ export function parseSnapshot(text: string | null): Snapshot | null {
       if (!record(rawTimer) || !string(rawTimer.key) || !nonnegative(rawTimer.startedAt) || !nonnegative(rawTimer.elapsedSeconds) || !nonnegative(rawTimer.limit)) return null
       activeTimer = { key: rawTimer.key, startedAt: rawTimer.startedAt, elapsedSeconds: rawTimer.elapsedSeconds, limit: rawTimer.limit }
     }
-    return { ...value, preferences: { ...p, theme: themeMode }, profile, journal, activeTimer } as Snapshot
+    return { ...value, preferences: { ...p, theme: themeMode, autoDownloadUpdates }, profile, journal, activeTimer } as Snapshot
   } catch { return null }
 }

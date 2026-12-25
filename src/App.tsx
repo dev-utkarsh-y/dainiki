@@ -1,6 +1,7 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { appName, appSubtitle, clearWorkspace, defaultPreferences, journalCategories, journalEntryLimit, legacyKeys, parseProfile, parseSnapshot, readLocal, readWorkspace, validAge, writeWorkspace, type ActiveTimer, type Day, type Distraction, type Goal, type Journal, type JournalCategory, type JournalEntry, type Period, type PracticeItem, type Preferences, type Profile, type Snapshot, type Task } from './workspace-data'
+import type { UpdateStatus } from './vite-env'
 import { getAccountabilityDate, getDatePhase, getNextCutoffMs, getTimerSeconds, getTodayKey, shiftDate, toDateKey } from './utils/dateRules'
 
 const Settings = lazy(() => import('./Settings'))
@@ -1256,6 +1257,8 @@ export default function App() {
   const [splashPhase, setSplashPhase] = useState<'loading' | 'fading' | 'done'>('loading')
   const [splashStatus, setSplashStatus] = useState('Loading workspace…')
   const [systemTheme, setSystemTheme] = useState<'dark' | 'light' | null>(null)
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ state: 'idle' })
+  const [updateDismissed, setUpdateDismissed] = useState(false)
   const [profile, setProfile] = useState(initial.profile)
   const [preferences, setPreferences] = useState(initial.preferences)
   const [walkthrough, setWalkthrough] = useState(initial.walkthrough)
@@ -1335,6 +1338,24 @@ export default function App() {
     const unsubscribe = api.onSystemThemeChange(theme => setSystemTheme(theme))
     return () => { active = false; unsubscribe() }
   }, [])
+  useEffect(() => {
+    const api = window.dainikiAPI
+    if (!api) return
+    let active = true
+    void api.getUpdateStatus().then(status => { if (active && status) setUpdateStatus(status) })
+    const unsubscribe = api.onUpdateStatus(status => {
+      if (!active) return
+      setUpdateStatus(status)
+      if (status.state === 'downloaded' || status.state === 'downloading') {
+        setUpdateDismissed(false)
+      }
+    })
+    return () => { active = false; unsubscribe() }
+  }, [])
+  useEffect(() => {
+    if (!hydrated) return
+    void window.dainikiAPI?.setAutoDownloadUpdates(Boolean(preferences.autoDownloadUpdates))
+  }, [hydrated, preferences.autoDownloadUpdates])
   useEffect(() => {
     const api = window.dainikiAPI
     if (!api) return
@@ -1581,9 +1602,35 @@ export default function App() {
     return <PreferencesContext.Provider value={preferences}><ProfileSetup save={saveProfile}/></PreferencesContext.Provider>
   }
 
+  const showUpdateBar =
+    (updateStatus.state === 'available' && !updateDismissed) ||
+    updateStatus.state === 'downloading' ||
+    updateStatus.state === 'downloaded'
+
   return <PreferencesContext.Provider value={preferences}><div className="flex h-screen min-h-0 flex-col overflow-hidden min-[900px]:grid min-[900px]:grid-cols-[240px_minmax(0,1fr)] min-[900px]:grid-rows-[minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)]">
     <Sidebar page={page} setPage={openWorkspace} selected={selected} choose={choose} getDay={getDay} current={currentDate} openCalendar={month => choose(month.getMonth() === selected.getMonth() && month.getFullYear() === selected.getFullYear() ? selected : month, 'Calendar')}/>
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      {showUpdateBar && <div role="status" className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b border-edge bg-well px-4 py-1 text-xs sm:px-8">
+        <div className="flex min-w-0 items-center gap-2.5">
+          {updateStatus.state === 'available' && <span className="truncate text-ink">Update <span className="font-mono">v{updateStatus.version}</span> available</span>}
+          {updateStatus.state === 'downloading' && <>
+            <span className="truncate text-muted">Downloading{updateStatus.version ? <> <span className="font-mono text-ink">v{updateStatus.version}</span></> : ''}… <span className="font-mono text-ink tabular-nums">{updateStatus.percent}%</span></span>
+            <div className="h-1 w-24 overflow-hidden rounded-full border border-edge bg-raised">
+              <div className="h-full rounded-full bg-ink transition-[width] duration-200" style={{ width: `${updateStatus.percent}%` }}/>
+            </div>
+          </>}
+          {updateStatus.state === 'downloaded' && <span className="truncate text-ink">Update <span className="font-mono">v{updateStatus.version}</span> ready to install</span>}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {updateStatus.state === 'available' && <>
+            <button type="button" onClick={() => void window.dainikiAPI?.downloadUpdate()} className="inline-flex min-h-7 cursor-pointer items-center rounded-md border border-ink bg-ink px-2.5 text-xs font-semibold text-canvas hover:bg-strong">Download</button>
+            <button type="button" aria-label="Dismiss update notification" onClick={() => setUpdateDismissed(true)} className="grid size-7 cursor-pointer place-items-center rounded-md text-muted hover:bg-hover hover:text-ink"><Icon name="close" size={14}/></button>
+          </>}
+          {updateStatus.state === 'downloaded' && (
+            <button type="button" onClick={() => void window.dainikiAPI?.quitAndInstall()} className="inline-flex min-h-7 cursor-pointer items-center rounded-md border border-ink bg-ink px-2.5 text-xs font-semibold text-canvas hover:bg-strong">Restart</button>
+          )}
+        </div>
+      </div>}
       <header ref={topBar} className="flex min-h-14 shrink-0 items-center justify-between gap-2 border-b border-edge px-4 py-1.5 sm:px-8">
         <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-x-2.5">
           <span className="inline-flex items-center gap-2.5">

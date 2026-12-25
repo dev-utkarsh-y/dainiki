@@ -19,6 +19,7 @@
     "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/newsreader": "^5.3.1",
+    "electron-log": "^5.4.4",
     "electron-updater": "^6.8.11",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
@@ -64,6 +65,7 @@
     ],
     "win": {
       "icon": "build/icon.png",
+      "artifactName": "${productName}-Setup-${version}.${ext}",
       "target": [
         {
           "target": "nsis",
@@ -74,6 +76,7 @@
       ]
     },
     "nsis": {
+      "artifactName": "${productName}-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }

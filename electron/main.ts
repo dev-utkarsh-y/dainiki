@@ -1,4 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron'
+import log from 'electron-log'
 import { autoUpdater } from 'electron-updater'
 import fsSync from 'node:fs'
 import fs from 'node:fs/promises'
@@ -18,12 +19,71 @@ export type StorageInfo = {
   isCustom: boolean
 }
 
+export type UpdateStatus =
+  | { state: 'idle' }
+  | { state: 'checking' }
+  | { state: 'up-to-date' }
+  | { state: 'available'; version: string }
+  | { state: 'downloading'; percent: number; version?: string }
+  | { state: 'downloaded'; version: string }
+  | { state: 'error'; message: string }
+
 type StorageConfig = {
   customDataDir?: string
 }
 
 let mainWindow: BrowserWindow | null = null
 let saveQueue: Promise<void> = Promise.resolve()
+let latestUpdateStatus: UpdateStatus = { state: 'idle' }
+let availableUpdateVersion: string | undefined
+
+function sendUpdateStatus(status: UpdateStatus): void {
+  latestUpdateStatus = status
+  for (const win of BrowserWindow.getAllWindows()) {
+    win.webContents.send('dainiki:update-status', status)
+  }
+}
+
+function setupAutoUpdater(): void {
+  log.transports.file.level = 'info'
+  autoUpdater.logger = log
+  autoUpdater.autoDownload = false
+  autoUpdater.autoInstallOnAppQuit = true
+
+  autoUpdater.on('checking-for-update', () => {
+    sendUpdateStatus({ state: 'checking' })
+  })
+
+  autoUpdater.on('update-not-available', () => {
+    sendUpdateStatus({ state: 'up-to-date' })
+  })
+
+  autoUpdater.on('update-available', (info) => {
+    availableUpdateVersion = info.version
+    sendUpdateStatus({ state: 'available', version: info.version })
+  })
+
+  autoUpdater.on('download-progress', (progress) => {
+    sendUpdateStatus({
+      state: 'downloading',
+      percent: Math.round(progress.percent),
+      version: availableUpdateVersion,
+    })
+  })
+
+  autoUpdater.on('update-downloaded', (info) => {
+    availableUpdateVersion = info.version
+    sendUpdateStatus({ state: 'downloaded', version: info.version })
+  })
+
+  autoUpdater.on('error', (err) => {
+    log.error('Auto-update error:', err)
+    sendUpdateStatus({
+      state: 'error',
+      message: err instanceof Error ? err.message : String(err),
+    })
+  })
+}
 
 function isPlainObject(value: unknown): value is DainikiData {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -328,6 +388,47 @@ function registerIpcHandlers(): void {
   })
 
   ipcMain.handle('dainiki:get-system-theme', () => getSystemTheme())
+
+  ipcMain.handle('dainiki:get-update-status', () => latestUpdateStatus)
+
+  ipcMain.handle('dainiki:get-app-version', () => app.getVersion())
+
+  ipcMain.handle('dainiki:set-auto-download-updates', (_event, enabled: boolean) => {
+    autoUpdater.autoDownload = Boolean(enabled)
+  })
+
+  ipcMain.handle('dainiki:check-for-updates', async () => {
+    if (!app.isPackaged) {
+      sendUpdateStatus({ state: 'error', message: 'Update checks require a packaged build.' })
+      return
+    }
+    try {
+      await autoUpdater.checkForUpdates()
+    } catch (err) {
+      log.error('Check for updates failed:', err)
+      sendUpdateStatus({
+        state: 'error',
+        message: err instanceof Error ? err.message : String(err),
+      })
+    }
+  })
+
+  ipcMain.handle('dainiki:download-update', async () => {
+    if (!app.isPackaged) return
+    try {
+      await autoUpdater.downloadUpdate()
+    } catch (err) {
+      log.error('Download update failed:', err)
+      sendUpdateStatus({
+        state: 'error',
+        message: err instanceof Error ? err.message : String(err),
+      })
+    }
+  })
+
+  ipcMain.handle('dainiki:quit-and-install', () => {
+    autoUpdater.quitAndInstall()
+  })
 }
 
 nativeTheme.on('updated', () => {
@@ -353,37 +454,27 @@ app.whenReady().then(async () => {
     })
   }
   await ensureDataFile()
+  setupAutoUpdater()
   registerIpcHandlers()
   createWindow()
 
-  if (app.isPackaged) {
-    autoUpdater.autoDownload = true
-    autoUpdater.autoInstallOnAppQuit = true
+  const initialData = await loadData()
+  if (
+    initialData &&
+    isPlainObject(initialData.preferences) &&
+    typeof initialData.preferences.autoDownloadUpdates === 'boolean'
+  ) {
+    autoUpdater.autoDownload = initialData.preferences.autoDownloadUpdates
+  }
 
-    autoUpdater.on('update-downloaded', (info) => {
-      const parent = BrowserWindow.getFocusedWindow() ?? mainWindow ?? undefined
-      const options: Electron.MessageBoxOptions = {
-        type: 'info',
-        title: 'Update Ready',
-        message: `Dainikī v${info.version} has been downloaded.`,
-        buttons: ['Restart Now', 'Later'],
-        defaultId: 0,
-      }
-      const prompt = parent
-        ? dialog.showMessageBox(parent, options)
-        : dialog.showMessageBox(options)
-      void prompt.then(({ response }) => {
-        if (response === 0) {
-          autoUpdater.quitAndInstall()
-        }
+  if (app.isPackaged) {
+    void autoUpdater.checkForUpdates().catch((err) => {
+      log.error('Startup update check failed:', err)
+      sendUpdateStatus({
+        state: 'error',
+        message: err instanceof Error ? err.message : String(err),
       })
     })
-
-    autoUpdater.on('error', (err) => {
-      console.error('Auto-update error:', err)
-    })
-
-    void autoUpdater.checkForUpdatesAndNotify().catch(() => {})
   }
 
   app.on('activate', () => {
