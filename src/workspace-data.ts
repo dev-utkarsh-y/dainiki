@@ -1,5 +1,5 @@
 export type Profile = { name: string; age: number }
-export type Task = { id: string; title: string; done: boolean; start?: string; end?: string; notes?: Record<string, string> }
+export type Task = { id: string; title: string; done: boolean; start?: string; end?: string; scheduledTime?: string; durationMinutes?: number; notes?: Record<string, string> }
 export type Day = { tasks: Task[]; rating: number }
 export type Goal = { title: string; detail: string; progress: number; previous?: number }
 export type Period = 'Yearly' | 'Monthly' | 'Weekly'
@@ -71,6 +71,8 @@ const list = (value: unknown, check: (value: unknown) => boolean) => Array.isArr
 const uniqueList = (value: unknown, check: (value: unknown) => boolean) => Array.isArray(value) && value.every(check) && new Set(value.map(item => item.id)).size === value.length
 const task = (value: unknown) => record(value) && string(value.id) && string(value.title) && typeof value.done === 'boolean'
   && ((!value.start && !value.end && [value.start, value.end].every(v => v === undefined || v === '')) || (time(value.start) && time(value.end) && (value.start as string) < (value.end as string)))
+  && (value.scheduledTime === undefined || value.scheduledTime === '' || time(value.scheduledTime))
+  && (value.durationMinutes === undefined || (number(value.durationMinutes) && value.durationMinutes > 0 && value.durationMinutes <= 1440))
   && (value.notes === undefined || (record(value.notes) && Object.values(value.notes).every(string)))
 const goal = (value: unknown) => record(value) && string(value.title) && string(value.detail) && number(value.progress) && value.progress >= 0 && value.progress <= 100
   && (value.previous === undefined || (number(value.previous) && value.previous >= 0 && value.previous <= 100))

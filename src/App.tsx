@@ -550,9 +550,182 @@ function WeekCalendar({ selected, choose, getDay, now, openDay }: CalendarProps 
   </section>
 }
 
+function formatDurationShort(totalMinutes: number) {
+  const hours = Math.floor(totalMinutes / 60)
+  const mins = totalMinutes % 60
+  if (hours && mins) return `${hours}h ${mins}m`
+  if (hours) return `${hours}h`
+  return `${mins}m`
+}
+
+const extraDurationPresets = [
+  { label: '15m', minutes: 15 },
+  { label: '30m', minutes: 30 },
+  { label: '1h', minutes: 60 },
+  { label: '2h', minutes: 120 },
+] as const
+
+function TaskTimerPopover({
+  scheduledTime,
+  durationMinutes,
+  onApply,
+  onClear,
+  align = 'right',
+}: {
+  scheduledTime: string
+  durationMinutes?: number
+  onApply: (next: { scheduledTime: string; durationMinutes?: number }) => void
+  onClear: () => void
+  align?: 'left' | 'right'
+}) {
+  const { timeFormat } = useContext(PreferencesContext)
+  const is12h = timeFormat === '12'
+  const [open, setOpen] = useState(false)
+  const [tab, setTab] = useState<'time' | 'duration'>('time')
+  const [atHourDraft, setAtHourDraft] = useState('')
+  const [atMinDraft, setAtMinDraft] = useState('')
+  const [atPeriod, setAtPeriod] = useState<'AM' | 'PM'>('PM')
+  const [hoursDraft, setHoursDraft] = useState(durationMinutes ? String(Math.floor(durationMinutes / 60)) : '')
+  const [minsDraft, setMinsDraft] = useState(durationMinutes ? String(durationMinutes % 60) : '')
+  const wrap = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    if (scheduledTime) {
+      const [hhStr, mmStr] = scheduledTime.split(':')
+      const hh = Number.parseInt(hhStr ?? '0', 10) || 0
+      const mm = Number.parseInt(mmStr ?? '0', 10) || 0
+      setAtPeriod(hh >= 12 ? 'PM' : 'AM')
+      setAtHourDraft(is12h ? String(hh % 12 || 12) : padTime(hh))
+      setAtMinDraft(padTime(mm))
+    } else {
+      setAtHourDraft('')
+      setAtMinDraft('')
+      setAtPeriod('PM')
+    }
+    setHoursDraft(durationMinutes ? String(Math.floor(durationMinutes / 60)) : '')
+    setMinsDraft(durationMinutes ? String(durationMinutes % 60) : '')
+  }, [open, scheduledTime, durationMinutes, is12h])
+
+  useEffect(() => {
+    if (!open) return
+    function onPointerDown(e: PointerEvent) {
+      if (e.target instanceof Node && !wrap.current?.contains(e.target)) setOpen(false)
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') { e.preventDefault(); setOpen(false) }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  const parsedScheduledTime = (() => {
+    if (!atHourDraft.trim() && !atMinDraft.trim()) return ''
+    const rawH = Number.parseInt(atHourDraft || (is12h ? '12' : '0'), 10)
+    const rawM = Number.parseInt(atMinDraft || '0', 10)
+    const mm = Math.max(0, Math.min(59, Number.isFinite(rawM) ? rawM : 0))
+    if (is12h) {
+      const h12 = Math.max(1, Math.min(12, Number.isFinite(rawH) ? rawH : 12))
+      const hh = atPeriod === 'PM' ? (h12 % 12) + 12 : h12 % 12
+      return `${padTime(hh)}:${padTime(mm)}`
+    }
+    const hh = Math.max(0, Math.min(23, Number.isFinite(rawH) ? rawH : 0))
+    return `${padTime(hh)}:${padTime(mm)}`
+  })()
+
+  const parsedDuration = (() => {
+    const h = Math.max(0, Number.parseInt(hoursDraft || '0', 10) || 0)
+    const m = Math.max(0, Number.parseInt(minsDraft || '0', 10) || 0)
+    const total = Math.min(1440, h * 60 + m)
+    return total > 0 ? total : undefined
+  })()
+
+  const hasTimer = Boolean(scheduledTime || durationMinutes)
+
+  return <div ref={wrap} className="relative shrink-0">
+    <button
+      type="button"
+      onClick={() => setOpen(v => !v)}
+      aria-expanded={open}
+      aria-label="Set optional time or duration"
+      title={hasTimer ? 'Edit task time / duration' : 'Set optional time or duration'}
+      className={`${control} relative size-11 px-0! border ${hasTimer ? 'border-ink bg-raised text-ink' : 'border-edge bg-well text-muted'}`}
+    >
+      <Icon name="clock" size={16}/>
+      {hasTimer && <span aria-hidden="true" className="absolute top-2 right-2 size-1.5 rounded-full bg-ink"/>}
+    </button>
+    {open && <div role="dialog" aria-label="Task timer options" className={`${panel} absolute top-full z-30 mt-2 w-72 p-3 shadow-key ${align === 'left' ? 'left-0' : 'right-0'}`}>
+      <div className={`${well} grid grid-cols-2 gap-0.5 p-0.5`} role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'time'} onClick={() => setTab('time')} className={`min-h-9 cursor-pointer rounded-md text-xs font-medium ${tab === 'time' ? 'bg-raised text-ink' : 'text-muted hover:text-ink'}`}>At time</button>
+        <button type="button" role="tab" aria-selected={tab === 'duration'} onClick={() => setTab('duration')} className={`min-h-9 cursor-pointer rounded-md text-xs font-medium ${tab === 'duration' ? 'bg-raised text-ink' : 'text-muted hover:text-ink'}`}>Duration</button>
+      </div>
+      {tab === 'time' ? <div className={`mt-3 grid gap-2 ${is12h ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]' : 'grid-cols-2'}`}>
+        <label className="text-xs text-muted">Hour
+          <input type="number" min={is12h ? 1 : 0} max={is12h ? 12 : 23} placeholder={is12h ? '12' : '00'} value={atHourDraft} onChange={e => setAtHourDraft(e.target.value)} className={`mt-1 min-h-9 px-2.5 py-1.5 ${field} tabular-nums`}/>
+        </label>
+        <label className="text-xs text-muted">Minute
+          <input type="number" min={0} max={59} placeholder="00" value={atMinDraft} onChange={e => setAtMinDraft(e.target.value)} className={`mt-1 min-h-9 px-2.5 py-1.5 ${field} tabular-nums`}/>
+        </label>
+        {is12h && <div className="grid gap-1">
+          <span className="text-xs text-muted">Period</span>
+          <div className={`${well} grid min-h-9 grid-cols-2 gap-0.5 p-0.5`} role="group" aria-label="AM or PM">
+            {(['AM', 'PM'] as const).map(period => (
+              <button key={period} type="button" aria-pressed={atPeriod === period} onClick={() => setAtPeriod(period)} className={`cursor-pointer rounded-md px-2 text-xs font-medium ${atPeriod === period ? 'bg-raised text-ink' : 'text-muted hover:text-ink'}`}>{period}</button>
+            ))}
+          </div>
+        </div>}
+      </div> : <div className="mt-3 grid gap-2.5">
+        <div className="flex flex-wrap gap-1.5">
+          {extraDurationPresets.map(preset => {
+            const active = parsedDuration === preset.minutes
+            return <button
+              key={preset.label}
+              type="button"
+              onClick={() => {
+                setHoursDraft(String(Math.floor(preset.minutes / 60)))
+                setMinsDraft(String(preset.minutes % 60))
+              }}
+              className={`min-h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium tabular-nums ${active ? 'border-ink bg-raised text-ink' : 'border-edge bg-well text-muted hover:text-ink'}`}
+            >{preset.label}</button>
+          })}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="text-xs text-muted">Hours
+            <input type="number" min={0} max={24} placeholder="0" value={hoursDraft} onChange={e => setHoursDraft(e.target.value)} className={`mt-1 min-h-9 px-2.5 py-1.5 ${field} tabular-nums`}/>
+          </label>
+          <label className="text-xs text-muted">Minutes
+            <input type="number" min={0} max={59} placeholder="0" value={minsDraft} onChange={e => setMinsDraft(e.target.value)} className={`mt-1 min-h-9 px-2.5 py-1.5 ${field} tabular-nums`}/>
+          </label>
+        </div>
+      </div>}
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-edge pt-2.5">
+        <button type="button" onClick={() => { setAtHourDraft(''); setAtMinDraft(''); setAtPeriod('PM'); setHoursDraft(''); setMinsDraft(''); onClear(); setOpen(false) }} className={`${control} min-h-9! px-2.5! text-xs text-muted`}>Clear</button>
+        <button type="button" onClick={() => { onApply({ scheduledTime: parsedScheduledTime, durationMinutes: parsedDuration }); setOpen(false) }} className={`${primaryButton} min-h-9! px-3! text-xs`}>Set timer</button>
+      </div>
+    </div>}
+  </div>
+}
+
 function TaskRow({ task, change, open, toggle, time, running, toggleTimer }: { task: Task; change?: (t: Task) => void; open: boolean; toggle: () => void; time: number; running: boolean; toggleTimer?: () => void }) {
   const { compactRows, timeFormat } = useContext(PreferencesContext)
   const duration = task.start && task.end ? (minutes(task.end) - minutes(task.start)) * 60 : 0
+  const extraDuration = !duration && task.durationMinutes ? Math.round(task.durationMinutes * 60) : 0
+  const scheduledLabel = !duration && task.scheduledTime ? displayClock(minutes(task.scheduledTime), timeFormat) : ''
+  const extraDurationLabel = !duration && task.durationMinutes ? formatDurationShort(task.durationMinutes) : ''
+  const extraFinished = extraDuration > 0 && time >= extraDuration
+  const extraRemaining = Math.max(0, extraDuration - time)
+  const extraPillLabel = (() => {
+    if (extraDuration > 0 && running) return formatTime(extraRemaining)
+    if (extraFinished) return `Done (${extraDurationLabel})`
+    if (extraDuration > 0 && time > 0) return formatTime(extraRemaining)
+    if (scheduledLabel && extraDurationLabel) return `${scheduledLabel} · ${extraDurationLabel}`
+    return scheduledLabel || extraDurationLabel
+  })()
+
   return <div>
     <div className={`grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-x-1 px-2 @min-[530px]:grid-cols-[44px_minmax(0,1fr)_140px_148px_44px] sm:px-3 ${compactRows ? 'min-h-11' : 'min-h-[59px] py-1'}`}>
       <button type="button" role="checkbox" disabled={!change} aria-checked={task.done} aria-label={`Complete ${task.title}`} title={!change ? (task.done ? 'Completed · day closed' : 'Not completed · day closed') : task.done ? 'Mark not completed' : 'Mark completed'} onClick={() => change?.({ ...task, done: !task.done })} className="grid size-11 place-items-center rounded-md enabled:cursor-pointer enabled:hover:bg-hover">
@@ -567,6 +740,20 @@ function TaskRow({ task, change, open, toggle, time, running, toggleTimer }: { t
           </button>
           <span className="px-1 font-mono text-sm tabular-nums text-muted">{formatTime(time)} / {formatTime(duration)}</span>
         </div>}
+        {!duration && (scheduledLabel || extraDuration > 0) && (
+          extraDuration > 0 && toggleTimer ? <button
+            type="button"
+            onClick={toggleTimer}
+            aria-label={`${running ? 'Pause' : extraFinished ? 'Restart' : 'Start'} timer for ${task.title}`}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap tabular-nums ${compactRows ? 'min-h-8' : 'min-h-9'} ${extraFinished ? 'border-success-edge bg-success-surface text-success' : running ? 'border-ink bg-raised text-ink' : 'border-edge bg-raised text-ink hover:border-muted'}`}
+          >
+            {!extraFinished && <Icon name={running ? 'pause' : 'play'} size={12}/>}
+            <span>{extraPillLabel}</span>
+          </button> : <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border border-edge bg-well px-2.5 text-xs font-medium whitespace-nowrap text-muted tabular-nums ${compactRows ? 'min-h-8' : 'min-h-9'}`}>
+            {scheduledLabel && !extraDuration && <Icon name="clock" size={12} className="shrink-0"/>}
+            <span>{extraPillLabel}</span>
+          </span>
+        )}
       </div>
       <button aria-label={`${open ? 'Close' : 'Open'} reflection for ${task.title}`} aria-expanded={open} onClick={toggle} className={`${control} col-start-3 row-start-1 size-11 px-0! text-muted @min-[530px]:col-start-auto @min-[530px]:row-start-auto`}><Icon name="down" size={16} className={open ? 'rotate-180' : ''}/></button>
     </div>
@@ -590,7 +777,7 @@ function taskRange(task: Task, format: Preferences['timeFormat']) {
 }
 const durationPresets = [{ text: '30m', length: 30 }, { text: '45m', length: 45 }, { text: '1h', length: 60 }, { text: '1.5h', length: 90 }]
 
-function TimePicker({ kind, value, start, onChange }: { kind: 'start' | 'end'; value: string; start: string; onChange: (value: string) => void }) {
+function TimePicker({ kind, value, start, onChange, onDurationSelect }: { kind: 'start' | 'end'; value: string; start: string; onChange: (value: string) => void; onDurationSelect?: (minutes: number) => void }) {
   const { timeFormat } = useContext(PreferencesContext)
   const twelve = timeFormat === '12'
   const [open, setOpen] = useState(false)
@@ -656,10 +843,14 @@ function TimePicker({ kind, value, start, onChange }: { kind: 'start' | 'end'; v
       <label className="mt-3 flex items-center justify-between gap-2 text-muted">Exact minute <input type="text" inputMode="numeric" maxLength={2} value={draft.minute} aria-invalid={!ready} onChange={e => { const minute = e.target.value.replace(/\D/g, ''); setDraft(d => ({ ...d, minute })) }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); apply() } }} className={`${field} min-h-11 w-20 text-center tabular-nums selection:bg-ink selection:text-canvas`}/></label>
       {!ready && <p className="mt-1 text-muted">Enter a minute from 00 to 59.</p>}
       {kind === 'end' && <div className="mt-3 border-t border-edge pt-2">
-        <p className="text-muted">{start ? 'From start time' : 'Set a start time to use durations'}</p>
+        <p className="text-muted">{start ? 'From start time' : onDurationSelect ? 'Standalone duration' : 'Set a start time to use durations'}</p>
         <div role="group" aria-label="End time duration presets" className="mt-1 grid grid-cols-4 gap-1">{durationPresets.map(preset => {
           const end = start ? minutes(start) + preset.length : 0
-          return <button key={preset.text} type="button" className={`${option} border-edge bg-raised hover:border-muted disabled:cursor-not-allowed disabled:bg-well disabled:text-muted`} disabled={!start || end > 1380} onClick={() => commit(clockTime(end))}>{preset.text}</button>
+          const disabled = start ? end > 1380 : !onDurationSelect
+          return <button key={preset.text} type="button" className={`${option} border-edge bg-raised hover:border-muted disabled:cursor-not-allowed disabled:bg-well disabled:text-muted`} disabled={disabled} onClick={() => {
+            if (start) commit(clockTime(end))
+            else if (onDurationSelect) { onDurationSelect(preset.length); close() }
+          }}>{preset.text}</button>
         })}</div>
       </div>}
       <div className="mt-3 flex items-center justify-between gap-2"><button type="button" onClick={() => commit('')} className={`${control} text-muted`}>Clear</button><button type="button" disabled={!ready} onClick={apply} className={`${primaryButton} focus-visible:outline-ink! disabled:cursor-not-allowed disabled:bg-raised disabled:text-muted`}>Set time</button></div>
@@ -668,7 +859,7 @@ function TimePicker({ kind, value, start, onChange }: { kind: 'start' | 'end'; v
 }
 
 function FuturePlanner({ tasks, update }: { tasks: Task[]; update: (change: (d: Day) => Day) => void }) {
-  const { timeFormat } = useContext(PreferencesContext)
+  const { compactRows, timeFormat } = useContext(PreferencesContext)
   const nameRef = useRef<HTMLInputElement>(null)
   const [editing, setEditing] = useState<Task | null>(null)
   const [error, setError] = useState('')
@@ -676,6 +867,7 @@ function FuturePlanner({ tasks, update }: { tasks: Task[]; update: (change: (d: 
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null)
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
+  const [futureTimer, setFutureTimer] = useState<{ scheduledTime: string; durationMinutes?: number }>({ scheduledTime: '' })
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget
@@ -684,11 +876,20 @@ function FuturePlanner({ tasks, update }: { tasks: Task[]; update: (change: (d: 
     if (!title) return setError('Enter a task title.')
     if ((start || end) && (!start || !end || minutes(start) >= minutes(end))) return setError('Enter both times, with the end after the start.')
     if (start && (minutes(start) < 360 || minutes(end) > 1380)) return setError(`Choose a time block between ${displayClock(360, timeFormat)} and ${displayClock(1380, timeFormat)}.`)
-    const task = { id: editing?.id ?? globalThis.crypto.randomUUID(), done: editing?.done ?? false, title, start, end }
+    const task: Task = {
+      id: editing?.id ?? globalThis.crypto.randomUUID(),
+      done: editing?.done ?? false,
+      title,
+      start,
+      end,
+      scheduledTime: futureTimer.scheduledTime || undefined,
+      durationMinutes: futureTimer.durationMinutes,
+    }
     update(d => ({ ...d, tasks: editing ? d.tasks.map(t => t.id === task.id ? { ...t, ...task } : t) : [...d.tasks, task] }))
     setEditing(null)
     setStart('')
     setEnd('')
+    setFutureTimer({ scheduledTime: '' })
     form.reset()
     setError('')
     setNotice(editing ? 'Changes saved.' : 'Task added to this day.')
@@ -697,6 +898,7 @@ function FuturePlanner({ tasks, update }: { tasks: Task[]; update: (change: (d: 
     setEditing(task)
     setStart(task?.start ?? '')
     setEnd(task?.end ?? '')
+    setFutureTimer({ scheduledTime: task?.scheduledTime ?? '', durationMinutes: task?.durationMinutes })
     setError('')
     setNotice('')
     requestAnimationFrame(() => nameRef.current?.focus())
@@ -716,14 +918,31 @@ function FuturePlanner({ tasks, update }: { tasks: Task[]; update: (change: (d: 
         <label className="grid gap-1.5 text-muted">Task title<input name="title" required ref={nameRef} defaultValue={editing?.title} className={`min-h-11 ${field}`} placeholder="e.g. Outline the project"/></label>
         <fieldset><legend className="mb-2 text-muted">Optional time block</legend><div className="relative grid grid-cols-2 gap-3">
           <TimePicker kind="start" value={start} start={start} onChange={value => { setStart(value); setError(''); setNotice('') }}/>
-          <TimePicker kind="end" value={end} start={start} onChange={value => { setEnd(value); setError(''); setNotice('') }}/>
+          <TimePicker kind="end" value={end} start={start} onChange={value => { setEnd(value); setError(''); setNotice('') }} onDurationSelect={durationMinutes => { setFutureTimer(old => ({ ...old, durationMinutes })); setEnd(''); setError(''); setNotice('') }}/>
         </div></fieldset>
         {error && <p role="alert">{error}</p>}
-        <div className="flex flex-wrap items-center gap-2"><button className={`${control} border border-edge bg-raised`} type="submit">{editing ? 'Save changes' : 'Save task'}</button>{editing && <button className={control} type="button" onClick={() => begin(null)}>Cancel</button>}<span role="status" className="text-muted">{notice}</span></div>
+        <div className="flex flex-wrap items-center gap-2"><button className={`${control} border border-edge bg-raised`} type="submit">{editing ? 'Save changes' : 'Save task'}</button><TaskTimerPopover align="left" scheduledTime={futureTimer.scheduledTime} durationMinutes={futureTimer.durationMinutes} onApply={next => { setFutureTimer(next); setError(''); setNotice('') }} onClear={() => setFutureTimer({ scheduledTime: '' })}/>{editing && <button className={control} type="button" onClick={() => begin(null)}>Cancel</button>}<span role="status" className="text-muted">{notice}</span></div>
       </form>
       <div className="mt-5 border-t border-edge pt-4">
         <h3 className="font-semibold">Planned tasks <span className="ml-1 text-muted tabular-nums">{tasks.length}</span></h3>
-        {tasks.length ? <ul className="mt-2 divide-y divide-edge">{tasks.map(task => <li key={task.id} className="flex items-center justify-between gap-2 py-1"><div className="min-w-0"><p className="wrap-break-word">{task.title}</p><p className="text-muted tabular-nums">{taskRange(task, timeFormat)}</p></div><div className="flex shrink-0"><button type="button" className={`${control} size-11 px-0! text-muted`} aria-label={`Edit ${task.title}`} onClick={() => begin(task)}><Icon name="edit" size={16}/></button><button type="button" className={`${control} size-11 px-0! text-muted`} aria-label={`Delete ${task.title}`} onClick={() => setPendingDelete(task)}><Icon name="trash" size={16}/></button></div></li>)}</ul> : <p className="mt-2 text-muted">No tasks planned yet.</p>}
+        {tasks.length ? <ul className="mt-2 divide-y divide-edge">{tasks.map(task => {
+          const hasBlock = Boolean(task.start && task.end)
+          const scheduledLabel = !hasBlock && task.scheduledTime ? displayClock(minutes(task.scheduledTime), timeFormat) : ''
+          const durationLabel = !hasBlock && task.durationMinutes ? formatDurationShort(task.durationMinutes) : ''
+          const pillLabel = scheduledLabel && durationLabel ? `${scheduledLabel} · ${durationLabel}` : scheduledLabel || durationLabel
+          return <li key={task.id} className={`flex items-center justify-between gap-2 ${compactRows ? 'py-0.5' : 'py-1'}`}>
+            <div className="min-w-0 flex-1">
+              <p className="wrap-break-word">{task.title}</p>
+              {hasBlock && <p className="text-muted tabular-nums">{taskRange(task, timeFormat)}</p>}
+              {!hasBlock && !pillLabel && <p className="text-muted tabular-nums">{taskRange(task, timeFormat)}</p>}
+            </div>
+            {pillLabel && <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border border-edge bg-well px-2.5 text-xs font-medium whitespace-nowrap text-muted tabular-nums ${compactRows ? 'min-h-8' : 'min-h-9'}`}>
+              {scheduledLabel && !durationLabel && <Icon name="clock" size={12} className="shrink-0"/>}
+              <span>{pillLabel}</span>
+            </span>}
+            <div className="flex shrink-0"><button type="button" className={`${control} size-11 px-0! text-muted`} aria-label={`Edit ${task.title}`} onClick={() => begin(task)}><Icon name="edit" size={16}/></button><button type="button" className={`${control} size-11 px-0! text-muted`} aria-label={`Delete ${task.title}`} onClick={() => setPendingDelete(task)}><Icon name="trash" size={16}/></button></div>
+          </li>
+        })}</ul> : <p className="mt-2 text-muted">No tasks planned yet.</p>}
       </div>
     </section>
     {pendingDelete && <Dialog title="Delete task?" close={() => setPendingDelete(null)}>
@@ -1052,6 +1271,7 @@ export default function App() {
   const [drawer, setDrawer] = useState('')
   const [addingTask, setAddingTask] = useState(false)
   const [newTaskTitle, setNewTaskTitle] = useState('')
+  const [newTaskTimer, setNewTaskTimer] = useState<{ scheduledTime: string; durationMinutes?: number }>({ scheduledTime: '' })
   const [period, setPeriod] = useState<Period>('Yearly')
   const [goals, setGoals] = useState(initial.goals)
   const [quote, setQuote] = useState(initial.quote)
@@ -1194,7 +1414,7 @@ export default function App() {
     setRecent(old => [destination, ...old.filter(item => destinationKey(item) !== destinationKey(destination))].slice(0, 5))
   }
   function choose(d: Date, view: 'Today' | 'Calendar' = 'Today') {
-    setNow(Date.now()); setSelected(new Date(d)); setDrawer(''); setAddingTask(false); setNewTaskTitle('')
+    setNow(Date.now()); setSelected(new Date(d)); setDrawer(''); setAddingTask(false); setNewTaskTitle(''); setNewTaskTimer({ scheduledTime: '' })
     visit(view === 'Today' ? { page: view, date: d } : { page: view })
   }
   function openWorkspace(view: WorkspacePage) {
@@ -1391,18 +1611,26 @@ export default function App() {
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 sm:px-5">
               <div><h2 id="tasks-heading" className="text-lg font-semibold tracking-tight">Daily tasks</h2><p className="mt-0.5 text-muted">{past ? 'Review task status and saved reflections.' : 'Add tasks, run a timer, or open a reflection.'}</p></div>
               {past ? <span className="inline-flex items-center gap-1.5 rounded-md border border-edge bg-well px-2.5 py-1.5 text-muted"><Icon name="lock" size={15}/> Day closed</span>
-                : <button type="button" className={`${control} border border-edge bg-well text-ink`} onClick={() => { setAddingTask(v => !v); setNewTaskTitle('') }}><Icon name={addingTask ? 'close' : 'plus'} size={15}/> {addingTask ? 'Cancel' : 'Add task'}</button>}
+                : <button type="button" className={`${control} border border-edge bg-well text-ink`} onClick={() => { setAddingTask(v => !v); setNewTaskTitle(''); setNewTaskTimer({ scheduledTime: '' }) }}><Icon name={addingTask ? 'close' : 'plus'} size={15}/> {addingTask ? 'Cancel' : 'Add task'}</button>}
             </div>
             {!past && addingTask && <form onSubmit={e => {
               e.preventDefault()
               const title = newTaskTitle.trim()
               if (!title) return
-              const nextTask: Task = { id: globalThis.crypto.randomUUID(), title, done: false }
+              const nextTask: Task = {
+                id: globalThis.crypto.randomUUID(),
+                title,
+                done: false,
+                ...(newTaskTimer.scheduledTime ? { scheduledTime: newTaskTimer.scheduledTime } : {}),
+                ...(newTaskTimer.durationMinutes ? { durationMinutes: newTaskTimer.durationMinutes } : {}),
+              }
               updateDay('execute', d => ({ ...d, tasks: [...d.tasks, nextTask] }))
               setNewTaskTitle('')
+              setNewTaskTimer({ scheduledTime: '' })
               setAddingTask(false)
             }} className="mx-3 mb-3 flex items-center gap-2">
               <input type="text" autoFocus required value={newTaskTitle} onChange={e => setNewTaskTitle(e.target.value)} placeholder="Add a task for today…" aria-label="New task title" className={`min-h-11 min-w-0 flex-1 ${field}`}/>
+              <TaskTimerPopover scheduledTime={newTaskTimer.scheduledTime} durationMinutes={newTaskTimer.durationMinutes} onApply={setNewTaskTimer} onClear={() => setNewTaskTimer({ scheduledTime: '' })}/>
               <button type="submit" disabled={!newTaskTitle.trim()} className={`${primaryButton} shrink-0 disabled:cursor-not-allowed disabled:border-edge! disabled:bg-raised! disabled:text-muted!`}><Icon name="plus" size={16}/> Add</button>
             </form>}
             <div className={`${well} mx-3 overflow-hidden`}>
@@ -1411,7 +1639,7 @@ export default function App() {
                 {!day.tasks.length && <p className="p-6 text-muted">No tasks were planned for this day.</p>}
                 {day.tasks.map(task => {
                   const id = `${key}-${task.id}`
-                  const duration = task.start && task.end ? (minutes(task.end) - minutes(task.start)) * 60 : 0
+                  const duration = task.start && task.end ? (minutes(task.end) - minutes(task.start)) * 60 : (task.durationMinutes ? Math.round(task.durationMinutes * 60) : 0)
                   return <TaskRow key={id} task={task} change={past ? undefined : t => updateDay('execute', d => ({ ...d, tasks: d.tasks.map(item => item.id === t.id ? t : item) }))} open={drawer === id} toggle={() => setDrawer(old => old === id ? '' : id)} time={Math.min(duration, elapsed(id))} running={timer?.key === id && elapsed(id) < duration} toggleTimer={past ? undefined : () => toggleTimer(id, duration)}/>
                 })}
               </div>
