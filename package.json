@@ -1,7 +1,7 @@
 {
   "name": "dainiki",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Local-first daily journal and personal workspace desktop app.",
   "author": "Utkarsh Yaduvanshi",
   "type": "module",
