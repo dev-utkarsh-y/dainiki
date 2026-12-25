@@ -28,7 +28,7 @@ function Select<T extends string>({ label, value, items, change }: { label: stri
 
 function Toggle({ label, detail, checked, change }: { label: string; detail: string; checked: boolean; change: (value: boolean) => void }) {
   const id = `${label.toLowerCase().replaceAll(' ', '-')}-detail`
-  return <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+  return <label className="relative flex min-h-11 cursor-pointer items-center justify-between gap-4">
     <span><span className="block font-medium">{label}</span><span id={id} className="mt-0.5 block text-muted">{detail}</span></span>
     <input type="checkbox" role="switch" aria-label={label} aria-describedby={id} checked={checked} onChange={e => change(e.target.checked)} className="peer sr-only"/>
     <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full border peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 ${checked ? 'border-ink bg-ink' : 'border-muted bg-well'}`}><span className={`absolute top-1 size-3.5 rounded-full ${checked ? 'right-1 bg-canvas' : 'left-1 bg-muted'}`}/></span>
@@ -185,7 +185,7 @@ export default function Settings({ snapshot, change, saveProfile, importBackup, 
         <legend className="mb-2 font-medium">Theme</legend>
         <div className="grid gap-2 @min-[520px]:grid-cols-3">{themes.map(theme => {
           const checked = prefs.theme === theme.id
-          return <label key={theme.id} className="block min-w-0 cursor-pointer">
+          return <label key={theme.id} className="relative block min-w-0 cursor-pointer">
             <input type="radio" name="workspace-theme" className="peer sr-only" checked={checked} onChange={() => change('theme', theme.id)}/>
             <span className={`${border} block p-2 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 ${checked ? 'border-ink' : 'hover:border-muted'}`}>
               <span aria-hidden="true" className="flex h-12 overflow-hidden rounded-md border border-edge">
@@ -204,7 +204,7 @@ export default function Settings({ snapshot, change, saveProfile, importBackup, 
         <Select label="Font family" value={prefs.font} items={fonts} change={value => change('font', value)}/>
         <fieldset className="min-w-0">
           <legend className="mb-1.5 font-medium">Font size / UI scale</legend>
-          <div className="flex flex-wrap gap-1">{(['compact', 'default', 'comfortable'] as const).map(scale => <label key={scale} className="flex cursor-pointer">
+          <div className="flex flex-wrap gap-1">{(['compact', 'default', 'comfortable'] as const).map(scale => <label key={scale} className="relative flex cursor-pointer">
             <input type="radio" name="workspace-scale" className="peer sr-only" checked={prefs.scale === scale} onChange={() => change('scale', scale)}/>
             <span className={`${border} flex min-h-11 items-center px-2.5 font-medium capitalize peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 ${prefs.scale === scale ? 'border-ink bg-raised text-ink' : 'text-muted hover:border-muted'}`}>{scale}</span>
           </label>)}</div>
