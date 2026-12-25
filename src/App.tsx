@@ -935,41 +935,60 @@ function JournalSegments({ value, onChange, includeAll = false }: { value: Journ
   </fieldset>
 }
 
-function JournalRows({ entries, remove }: { entries: JournalEntry[]; remove?: (id: string) => void }) {
+function JournalRows({ entries, edit, remove }: { entries: JournalEntry[]; edit?: (entry: JournalEntry) => void; remove?: (id: string) => void }) {
   const { timeFormat } = useContext(PreferencesContext)
   return <ul className="divide-y divide-edge">
     {[...entries].sort((a, b) => b.createdAt - a.createdAt).map(entry => {
       const date = new Date(entry.createdAt)
       const tag = journalCategories.find(category => category.id === entry.category)?.tag
+      const clock = displayClock(date.getHours() * 60 + date.getMinutes(), timeFormat)
       return <li key={entry.id} className="flex items-start gap-2 px-3 py-3">
         <div className="min-w-0 flex-1">
           <div className="mb-1.5 flex flex-wrap items-center gap-2">
             <span className="rounded-md border border-edge bg-panel px-1.5 py-0.5 text-xs font-medium text-muted">{tag}</span>
-            <time dateTime={date.toISOString()} className="text-sm text-muted tabular-nums">{displayClock(date.getHours() * 60 + date.getMinutes(), timeFormat)}</time>
+            <time dateTime={date.toISOString()} className="text-sm text-muted tabular-nums">{clock}</time>
           </div>
           <p className="leading-relaxed wrap-anywhere whitespace-pre-wrap">{entry.text}</p>
         </div>
-        {remove && <button type="button" onClick={() => remove(entry.id)} aria-label={`Delete ${tag?.toLowerCase()} entry at ${displayClock(date.getHours() * 60 + date.getMinutes(), timeFormat)}`} title="Delete entry" className={`${control} -my-1 size-11 shrink-0 px-0! text-muted hover:text-danger`}><Icon name="trash" size={16}/></button>}
+        {(edit || remove) && <div className="-my-1 flex shrink-0">
+          {edit && <button type="button" onClick={() => edit(entry)} aria-label={`Edit ${tag?.toLowerCase()} entry at ${clock}`} title="Edit entry" className={`${control} size-11 px-0! text-muted hover:text-ink`}><Icon name="edit" size={16}/></button>}
+          {remove && <button type="button" onClick={() => remove(entry.id)} aria-label={`Delete ${tag?.toLowerCase()} entry at ${clock}`} title="Delete entry" className={`${control} size-11 px-0! text-muted hover:text-danger`}><Icon name="trash" size={16}/></button>}
+        </div>}
       </li>
     })}
   </ul>
 }
 
-function DailyJournal({ entries, readOnly, add, remove }: { entries: JournalEntry[]; readOnly: boolean; add: (category: JournalCategory, text: string) => boolean; remove: (id: string) => boolean }) {
+function DailyJournal({ entries, readOnly, add, edit, remove }: { entries: JournalEntry[]; readOnly: boolean; add: (category: JournalCategory, text: string) => boolean; edit: (id: string, category: JournalCategory, text: string) => boolean; remove: (id: string) => boolean }) {
   const [category, setCategory] = useState<JournalCategory>('activity')
   const [draft, setDraft] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [status, setStatus] = useState('')
   const composer = useRef<HTMLTextAreaElement>(null)
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!draft.trim()) return
-    if (!add(category, draft)) { setStatus('This day is closed.'); return }
+    const ok = editingId ? edit(editingId, category, draft) : add(category, draft)
+    if (!ok) { setStatus('This day is closed.'); return }
     setDraft('')
-    setStatus('Entry added.')
+    setStatus(editingId ? 'Entry updated.' : 'Entry added.')
+    setEditingId(null)
+    composer.current?.focus()
+  }
+  function startEdit(entry: JournalEntry) {
+    setEditingId(entry.id)
+    setCategory(entry.category)
+    setDraft(entry.text)
+    composer.current?.focus()
+  }
+  function cancelEdit() {
+    setEditingId(null)
+    setDraft('')
     composer.current?.focus()
   }
   function deleteEntry(id: string) {
     if (!remove(id)) { setStatus('This day is closed.'); return }
+    if (editingId === id) { setEditingId(null); setDraft('') }
     setStatus('Entry deleted.')
     composer.current?.focus()
   }
@@ -981,10 +1000,13 @@ function DailyJournal({ entries, readOnly, add, remove }: { entries: JournalEntr
     </div>
     {!readOnly && <form onSubmit={submit} className="mt-2.5 grid shrink-0 gap-2">
       <textarea ref={composer} className={`${field} min-h-16`} aria-label="Journal entry" rows={2} value={draft} maxLength={journalEntryLimit} onChange={e => setDraft(e.target.value)} placeholder={journalCategories.find(item => item.id === category)?.prompt}/>
-      <button type="submit" disabled={!draft.trim()} className={`${primaryButton} justify-self-end disabled:cursor-not-allowed disabled:border-edge! disabled:bg-raised! disabled:text-muted!`}><Icon name="plus" size={16}/> Add entry</button>
+      <div className="flex justify-end gap-2">
+        {editingId && <button type="button" onClick={cancelEdit} className={`${control} border border-edge`}>Cancel</button>}
+        <button type="submit" disabled={!draft.trim()} className={`${primaryButton} disabled:cursor-not-allowed disabled:border-edge! disabled:bg-raised! disabled:text-muted!`}><Icon name={editingId ? 'check' : 'plus'} size={16}/> {editingId ? 'Save changes' : 'Add entry'}</button>
+      </div>
     </form>}
     <p role="status" className="sr-only">{status}</p>
-    {entries.length ? <div className={`${well} mt-2.5 min-h-0 flex-1 overflow-y-auto`}><JournalRows entries={entries} remove={readOnly ? undefined : deleteEntry}/></div>
+    {entries.length ? <div className={`${well} mt-2.5 min-h-0 flex-1 overflow-y-auto`}><JournalRows entries={entries} edit={readOnly ? undefined : startEdit} remove={readOnly ? undefined : deleteEntry}/></div>
       : <p className="mt-2.5 shrink-0 text-muted">{readOnly ? 'No journal entries were saved for this day.' : 'No entries yet today.'}</p>}
   </section>
 }
@@ -1208,6 +1230,11 @@ export default function App() {
     const id = globalThis.crypto.randomUUID()
     return updateJournal((entries, createdAt) => [...entries, { id, category, text, createdAt }])
   }
+  function editJournalEntry(id: string, category: JournalCategory, draft: string) {
+    const text = draft.trim()
+    if (!text || text.length > journalEntryLimit) return false
+    return updateJournal(entries => entries.map(entry => entry.id === id ? { ...entry, category, text } : entry))
+  }
   function deleteJournalEntry(id: string) {
     return updateJournal(entries => entries.filter(entry => entry.id !== id))
   }
@@ -1392,7 +1419,7 @@ export default function App() {
             <p className="flex items-center gap-2 px-4 py-3 text-muted sm:px-5"><Icon name="note" size={15} className="shrink-0"/> {past ? 'Open any task’s reflection to review what was recorded.' : 'Open any task’s reflection to capture what you learned or what got in the way.'}</p>
           </section>
           <DailyHabits habits={practices[2]} date={key} readOnly={past} toggle={id => logPractice(2, id, 1, key)}/>
-          <DailyJournal key={key} entries={journal[key] ?? []} readOnly={past} add={addJournalEntry} remove={deleteJournalEntry}/>
+          <DailyJournal key={key} entries={journal[key] ?? []} readOnly={past} add={addJournalEntry} edit={editJournalEntry} remove={deleteJournalEntry}/>
           </div>}
           <div className={`grid gap-4 md:grid-cols-2 ${future ? 'mt-4' : 'xl:grid-cols-1'}`}><QuoteCard quote={quote}/><RealitySpotlight items={distractions}/></div>
           </div>
