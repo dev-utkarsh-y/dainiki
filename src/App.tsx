@@ -134,7 +134,7 @@ function MonthCalendar({ selected, choose, getDay, current, open }: CalendarProp
 }
 
 function Brand() {
-  return <div className="flex items-center gap-2.5"><img src="./logo.png" alt="Dainikī" className="size-8 shrink-0 rounded-lg object-cover"/><div><p className="text-base leading-tight font-semibold tracking-tight">{appName}</p><p className="mt-0.5 leading-tight text-muted">{appSubtitle}</p></div></div>
+  return <div className="flex items-center gap-2.5"><img src={logo} alt="Dainikī" className="size-8 shrink-0 rounded-lg object-cover"/><div><p className="text-base leading-tight font-semibold tracking-tight">{appName}</p><p className="mt-0.5 leading-tight text-muted">{appSubtitle}</p></div></div>
 }
 
 function sidebarRow(active: boolean) {
@@ -995,7 +995,7 @@ function SplashScreen({ fading, status }: { fading: boolean; status: string }) {
     return () => { window.clearTimeout(t1); window.clearTimeout(t2) }
   }, [])
   return <main aria-label="Loading Dainikī" className={`flex h-screen w-full flex-col items-center justify-center overflow-hidden bg-[#0f0f10] px-6 text-zinc-100 transition-opacity duration-300 ${fading ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
-    <img src="./logo.png" alt="Dainikī" className="size-16 rounded-2xl object-cover"/>
+    <img src={logo} alt="Dainikī" className="size-16 rounded-2xl object-cover"/>
     <h1 className="mt-4 text-2xl font-semibold tracking-tight text-zinc-100">{appName}</h1>
     <p className="mt-1 text-sm text-zinc-400">{appSubtitle}</p>
     <p role="status" className="mt-7 text-xs text-zinc-400">{status}</p>
@@ -1027,7 +1027,7 @@ function ProfileSetup({ save }: { save: (profile: Profile) => void }) {
     <section aria-labelledby="profile-heading" aria-describedby="profile-details" className="flex min-h-0 flex-col justify-center px-8 py-8 sm:px-14 lg:px-20">
       <div className="mx-auto w-full max-w-[380px]">
         <div className="mb-6 flex items-center gap-2.5 md:hidden">
-          <img src="./logo.png" alt="Dainikī" className="size-8 shrink-0 rounded-lg object-cover"/>
+          <img src={logo} alt="Dainikī" className="size-8 shrink-0 rounded-lg object-cover"/>
           <span className="text-base font-semibold tracking-tight text-zinc-100">{appName}</span>
         </div>
         <h1 id="profile-heading" className="text-[26px] leading-tight font-semibold tracking-tight text-zinc-100">Set up your workspace</h1>
@@ -1045,7 +1045,7 @@ function ProfileSetup({ save }: { save: (profile: Profile) => void }) {
       </div>
     </section>
     <aside aria-hidden="true" className="hidden min-h-0 flex-col items-center justify-center border-l border-zinc-800/70 bg-[#141416] px-10 md:flex">
-      <img src="./logo.png" alt="" className="h-48 w-48 rounded-3xl object-contain lg:h-56 lg:w-56"/>
+      <img src={logo} alt="" className="h-48 w-48 rounded-3xl object-contain lg:h-56 lg:w-56"/>
       <p className="mt-6 text-4xl font-semibold tracking-tight text-zinc-100 lg:text-5xl">{appName}</p>
       <p className="mt-2 text-sm text-zinc-400">{appSubtitle}</p>
     </aside>
@@ -1082,7 +1082,7 @@ function WelcomePage({ profile, current, days, getDay, recent, openRecent, actio
     <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden py-2">
       <div className="mb-4 shrink-0 border-b border-edge pb-4">
         <div className="flex items-center gap-4">
-          <img src="./logo.png" alt="Dainikī" className="h-14 w-14 shrink-0 rounded-2xl object-contain lg:h-16 lg:w-16"/>
+          <img src={logo} alt="Dainikī" className="h-14 w-14 shrink-0 rounded-2xl object-contain lg:h-16 lg:w-16"/>
           <div>
             <h1 id="welcome-title" className="text-[clamp(1.85rem,4.5cqi,3.15rem)] leading-none font-semibold tracking-[-0.055em] text-strong">{appName}</h1>
             <p className="mt-1.5 text-base text-muted">{appSubtitle}</p>
