@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { appName, appSubtitle, clearWorkspace, defaultPreferences, journalCategories, journalEntryLimit, legacyKeys, parseProfile, parseSnapshot, readLocal, readWorkspace, validAge, writeWorkspace, type ActiveTimer, type Day, type Distraction, type Goal, type Journal, type JournalCategory, type JournalEntry, type Period, type PracticeItem, type Preferences, type Profile, type Snapshot, type Task } from './workspace-data'
 import type { UpdateStatus } from './vite-env'
 import { getAccountabilityDate, getDatePhase, getNextCutoffMs, getTimerSeconds, getTodayKey, shiftDate, toDateKey } from './utils/dateRules'
+import logo from '@/assets/logo.png'
 
 const Settings = lazy(() => import('./Settings'))
 const PreferencesContext = createContext(defaultPreferences)

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ComponentType, type FormEvent, type R
 import pkg from '../package.json'
 import type { UpdateStatus } from './vite-env'
 import { appName, appSubtitle, fonts, parseSnapshot, storageKey, themes, validAge, type Preferences, type Profile, type Snapshot } from './workspace-data'
+import logo from '@/assets/logo.png'
 
 const border = 'rounded-md border border-edge'
 const button = `${border} inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 bg-raised px-3 text-sm font-medium text-ink hover:border-muted`
@@ -298,7 +299,7 @@ export default function Settings({ snapshot, change, saveProfile, importBackup, 
     <Section id="settings-about" title="About" description="Origin, philosophy, privacy principles, and credits.">
       <div className={`${border} flex flex-wrap items-center justify-between gap-3 bg-well p-4`}>
         <div className="flex items-center gap-3.5">
-          <img src="./logo.png" alt="Dainikī" className="size-12 shrink-0 rounded-xl object-contain"/>
+          <img src={logo} alt="Dainikī" className="size-12 shrink-0 rounded-xl object-contain"/>
           <div>
             <h3 className="text-base font-semibold tracking-tight text-strong">{appName}</h3>
             <p className="text-muted">{appSubtitle}</p>
